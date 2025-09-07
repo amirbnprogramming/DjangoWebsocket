@@ -1,0 +1,1971 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ title }}</title>
+    <link rel="stylesheet" href="{% static 'css/tailwind.min.css' %}">
+    <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+    <link rel="stylesheet" href="{% static 'css/fonts.css' %}">
+    <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
+</head>
+
+<body class="text-gray-800">
+<div class="flex h-screen">
+    <button id="toggle-sidebar" class="fixed top-2 left-4 z-60 p-2 bg-blue-500 hover:bg-blue-600 rounded-full">
+        <svg id="toggle-icon" class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+             xmlns="http://www.w3.org/2000/svg">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
+        </svg>
+    </button>
+    <div id="sidebar" class="sidebar flex flex-col h-screen p-4 sidebar-hidden">
+        {# Headline #}
+        <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center">
+                <img id="current-user-avatar" src="" alt="User Avatar" class="w-10 h-10 rounded-full mr-2 avatar">
+                <span id="current-user-username" class="font-medium text-gray-800"></span>
+            </div>
+            <div class="flex items-center gap-2">
+                <button id="manage-contact-button"
+                        class="bg-blue-500 hover:bg-blue-600 text-white p-2 rounded-full flex items-center justify-center"
+                        title="Manage Contacts">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                         xmlns="http://www.w3.org/2000/svg">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                              d="M17 20h5v-2a2 2 0 00-2-2h-3m-2 4H4a2 2 0 01-2-2V6a2 2 0 012-2h5m7 0h5v2a2 2 0 01-2 2h-3m-2-4H4"/>
+                    </svg>
+                </button>
+                <a id='logout-link' href="javascript:void(0)"
+                   class="bg-red-500 hover:bg-red-600 text-white p-2 rounded-full flex items-center justify-center"
+                   title="Logout">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                         xmlns="http://www.w3.org/2000/svg">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                              d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
+                    </svg>
+                </a>
+            </div>
+        </div>
+        {# Search Form #}
+        <div class="mb-4">
+            <form id="search-form" method="GET" action="{% url 'universal-search' %}">
+                {% csrf_token %}
+                <div class="flex items-center gap-2">
+                    <input type="text" id="search-users" name="q" placeholder="Search..."
+                           class="flex-1 p-2 rounded-xl bg-gray-100 text-gray-800 border border-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-300">
+                </div>
+            </form>
+        </div>
+        {# Notifications #}
+        <h2 class="text-md font-medium text-gray-800 mb-2 content-section flex items-center">
+            Unread Notifications
+            <span id="notification-count"
+                  class="ml-2 bg-red-500 text-white text-xs font-medium rounded-full px-2 py-1 hidden">0</span>
+        </h2>
+        <div id="notifications-container" class="scrollable-content mb-4 content-section">
+            {% for notification in notifications %}
+                <div class="p-2 bg-gray-100 rounded-lg mb-2 fade-in" data-notification-id="{{ notification.id }}">
+                    <p class="notification-content text-xs text-gray-700">
+                        {{ notification.content }}
+                    </p>
+                    <p class="timestamp text-2xs text-gray-500">{{ notification.created_at|date:"H:i" }}</p>
+                </div>
+            {% empty %}
+                <p class="empty-message text-xs text-gray-500">No notifications.</p>
+            {% endfor %}
+        </div>
+        {# Group Chats #}
+        <hr class="border-gray-200 mb-3 content-section">
+        <div class="flex items-center justify-between mb-2">
+            <h2 class="text-md font-medium text-gray-800 content-section">Groups</h2>
+            <button id="new-group-button"
+                    class="bg-blue-500 hover:bg-blue-600 text-white p-2 rounded-full flex items-center justify-center"
+                    title="Create New Group">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                     xmlns="http://www.w3.org/2000/svg">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                          d="M12 4v16m8-8H4"/>
+                </svg>
+            </button>
+        </div>
+        <div id="groups-container" class="scrollable-content mb-4 content-section">
+            <div id="groups-content">
+                <p class="empty-message text-xs text-gray-500">Loading groups...</p>
+            </div>
+        </div>
+        {# Private Chats / Contacts #}
+        <hr class="border-gray-200 mb-3 content-section">
+        <div class="flex items-center justify-between mb-2">
+            <h2 id="private-chats-title" class="text-md font-medium text-gray-800 content-section">Private Chats</h2>
+            <div class="flex items-center gap-2">
+                <button id="contact-list"
+                        class="bg-green-500 hover:bg-green-600 text-white p-2 rounded-full flex items-center justify-center"
+                        title="Toggle Contacts/Chats">
+                    <svg id="contact-list-icon" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                         xmlns="http://www.w3.org/2000/svg">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                              d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
+                    </svg>
+                </button>
+                <button id="start-chat-button"
+                        class="bg-blue-500 hover:bg-blue-600 text-white p-2 rounded-full flex items-center justify-center"
+                        title="Start Private Chat">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                         xmlns="http://www.w3.org/2000/svg">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+                    </svg>
+                </button>
+            </div>
+        </div>
+        <div id="private-chats-container" class="scrollable-content mb-4 content-section">
+            <p class="empty-message text-xs text-gray-500">Loading private chats...</p>
+        </div>
+        <div id="contacts-container" class="scrollable-content mb-4 content-section hidden">
+            <p class="empty-message text-xs text-gray-500">Loading contacts...</p>
+        </div>
+    </div>
+    <div id="main-content" class="main-content flex flex-col h-full bg-gray-50">
+        <div id="chat-header" class="flex items-center p-4 bg-white border-b border-gray-200 hidden">
+            <img id="chat-avatar" src="" alt="Chat Avatar" class="w-10 h-10 rounded-full mr-2 avatar">
+            <h2 id="chat-name" class="text-lg font-medium text-gray-800"></h2>
+            <span id="chat-status" class="ml-2 text-sm text-blue-500"></span>
+        </div>
+        <div id="chat-messages" class="flex-1 overflow-y-auto p-4 bg-gray-50 chat-messages hidden" data-chat-type=""
+             data-chat-id=""></div>
+        <div id="chat-input" class="flex items-center p-4 bg-white border-t border-gray-200 hidden">
+            <input type="text" id="message-input" placeholder="Type a message..."
+                   class="flex-1 p-2 rounded-xl bg-gray-100 text-gray-800 border border-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-300">
+            <button id="send-message" class="ml-2 bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-xl">Send
+            </button>
+        </div>
+        <p id="default-message" class="text-gray-500 flex items-center justify-center h-full hidden">Select a group or
+            chat
+            to start messaging.</p>
+    </div>
+</div>
+<!-- Modals -->
+<div id="new-group-modal" class="modal-overlay">
+    <div class="modal-box relative">
+        <span class="close-modal text-gray-500 hover:text-gray-700" id="close-new-group-modal">&times;</span>
+        <h2 class="text-lg font-semibold mb-4 text-gray-800">Create New Group</h2>
+        <form id="create-group-form" method="POST" enctype="multipart/form-data" class="p-3">
+            {% csrf_token %}
+            <div class="mb-3">
+                <input type="text" name="name" id="groupName" placeholder="Group Name"
+                       class="w-full p-2 mb-2 bg-gray-100 text-gray-800 rounded-xl border border-gray-200" required>
+            </div>
+            <div class="mb-3">
+                <label for="groupAvatar" class="form-label font-medium">Group Avatar</label>
+                <input type="file" name="avatar" id="groupAvatar"
+                       class="w-full p-2 mb-2 mt-2 bg-gray-100 text-gray-800 rounded-xl border border-gray-200">
+            </div>
+            <div class="mb-3">
+                <label for="memberIds" class="form-label font-medium">Members (from your contacts)</label>
+                <select name="member_ids" id="memberIds" multiple
+                        class="w-full p-2 mb-2 mt-2 bg-gray-100 text-gray-800 rounded-xl border border-gray-200"
+                        required>
+                </select>
+            </div>
+            <div id="group-error" class="text-red-500 text-sm mb-2"></div>
+            <button type="submit" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-xl w-full">Create
+                Group
+            </button>
+        </form>
+    </div>
+</div>
+
+<div id="start-chat-modal" class="modal-overlay">
+    <div class="modal-box relative">
+        <span class="close-modal text-gray-500 hover:text-gray-700" id="close-start-chat-modal">&times;</span>
+        <h2 class="text-lg font-semibold mb-4 text-gray-800">Start Private Chat</h2>
+        <form id="start-chat-form" method="POST" class="p-3">
+            {% csrf_token %}
+            <div class="mb-3">
+                <label for="otherUser" class="form-label font-medium">Select Contact</label>
+                <select name="other_user" id="otherUser"
+                        class="w-full p-2 mb-2 mt-2 bg-gray-100 text-gray-800 rounded border border-gray-200" required>
+                </select>
+            </div>
+            <div id="chat-error" class="text-red-500 text-sm mb-2"></div>
+            <button type="submit" class="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded-xl w-full">Start
+                Chat
+            </button>
+        </form>
+    </div>
+</div>
+
+<div id="manage-contact-modal" class="modal-overlay">
+    <div class="modal-box relative">
+        <span class="close-modal text-gray-500 hover:text-gray-700" id="close-manage-contact-modal">&times;</span>
+        <h2 class="text-lg font-semibold mb-4 text-gray-800">Manage Contacts</h2>
+        <form id="manage-contact-form" method="POST" class="p-3">
+            {% csrf_token %}
+            <div class="mb-3">
+                <div class="flex items-center gap-2">
+                    <input type="text" id="manage-contact-search"
+                           class="flex-1 p-2 bg-gray-100 text-gray-800 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-300"
+                           placeholder="Search username or name" autocomplete="off">
+                    <button type="button" id="search-contact-button"
+                            class="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded-xl">Search
+                    </button>
+                </div>
+                <div id="manage-contact-results"
+                     class="max-h-40 overflow-y-auto bg-gray-100 rounded border border-gray-200 mt-1"></div>
+            </div>
+            <div id="contact-error" class="text-red-500 text-sm mb-2"></div>
+            <div class="flex space-x-2">
+                <button type="submit" id="add-contact-submit"
+                        class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-xl w-full" disabled>Add
+                    Contact
+                </button>
+                <button type="submit" id="remove-contact-submit"
+                        class="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-xl w-full" disabled>Remove
+                    Contact
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<audio id="notification-sound" src="{% static 'sounds/notification.mp3' %}"></audio>
+
+<script>
+    (function () {
+        // Configuration and DOM elements
+        window.config = {
+            accessToken: localStorage.getItem('access_token'),
+            refreshToken: localStorage.getItem('refresh_token'),
+            avatarElement: document.getElementById('current-user-avatar'),
+            usernameElement: document.getElementById('current-user-username'),
+            groupsContainer: document.getElementById('groups-container'),
+            privateChatsContainer: document.getElementById('private-chats-container'),
+            contactsContainer: document.getElementById('contacts-container'),
+            notificationsContainer: document.getElementById('notifications-container'),
+            notificationCountElement: document.getElementById('notification-count'),
+            currentUserData: '',
+            currentUsername: '',
+            notificationsData: [],
+            groupsData: [],
+            privateChatsData: [],
+            contactsData: [],
+
+            notificationSocket: null,
+            groupSockets: {},
+            privateChatSockets: {},
+            onlineStatusSocket: null
+        };
+        // Logger for frontend debugging
+        window.logger = {
+            debug: console.debug.bind(console),
+            info: console.info.bind(console),
+            warn: console.warn.bind(console),
+            error: console.error.bind(console)
+        };
+
+        window.isShowingContacts = false; // Default to showing private chats
+
+
+        // Handle incoming notification messages
+        window.handleNotificationMessage = function (message) {
+            const newNotificationsData = [...config.notificationsData];
+
+            if (message.type === 'notification') {
+                newNotificationsData.unshift(message);
+            } else if (message.type === 'notification_delete') {
+                const notificationIndex = newNotificationsData.findIndex(n => n.id === message.notification_id);
+                if (notificationIndex !== -1) {
+                    newNotificationsData.splice(notificationIndex, 1);
+                }
+            }
+
+            config.notificationsData = newNotificationsData;
+
+            const notificationCount = newNotificationsData.length;
+            document.getElementById('notification-count').textContent = notificationCount;
+
+            if (notificationCount === 0) {
+                document.getElementById('notification-count').classList.add('hidden');
+            } else {
+                document.getElementById('notification-count').classList.remove('hidden');
+                document.getElementById('notification-count').style.display = 'inline-block';
+                document.getElementById('notification-count').style.visibility = 'visible';
+                document.getElementById('notification-count').style.opacity = '1';
+            }
+
+            renderNotifications(newNotificationsData);
+        };
+
+        // Handle incoming contact update messages
+        window.handleContactUpdate = function (message) {
+            console.log('contact handle update: ', message);
+
+            // Create a new copy of contactsData to ensure immutability
+            let newContactsData = [...config.contactsData];
+
+            if (message.action === 'add') {
+                // Add new contact if not already present
+                if (!newContactsData.some(contact => contact.id === message.contact_id)) {
+                    newContactsData.push({
+                        id: message.contact_id,
+                        username: message.username,
+                        avatar_url: message.avatar_url || '/static/images/default_avatar.png',
+                        full_name: message.full_name || '',
+                        is_online: message.is_online
+                    });
+                }
+            } else if (message.action === 'remove') {
+                // Remove contact by filtering out the matching contact_id
+                newContactsData = newContactsData.filter(contact => contact.id !== message.contact_id);
+            }
+
+            // Update global state immutably
+            config.contactsData = newContactsData;
+
+            // Update contacts select in modals
+            populateContactSelect('memberIds');
+            populateContactSelect('otherUser');
+
+            // Always re-render both contacts and private chats to reflect changes
+            renderContacts(newContactsData);
+            renderPrivateChats(config.privateChatsData); // Ensure private chats are updated too
+        };
+
+        // Handle incoming group messages
+        window.handleGroupMessage = function (groupId, message) {
+            try {
+                const data = JSON.parse(message.data);
+                const notificationSound = document.getElementById('notification-sound');
+                if (data.type === 'message' && data.group_id == groupId) {
+                    logger.debug(`Processing new group message for group_id: ${groupId}, message_id: ${data.message_id}`);
+                    const groupIndex = config.groupsData.findIndex(g => g.id == groupId);
+                    if (groupIndex !== -1) {
+                        config.groupsData[groupIndex].last_message = {
+                            content: data.content,
+                            sender: data.sender.username || 'System',
+                            timestamp: data.timestamp,
+                            id: data.message_id
+                        };
+                        const updatedGroup = config.groupsData.splice(groupIndex, 1)[0];
+                        config.groupsData.unshift(updatedGroup);
+                        renderGroups(config.groupsData);
+
+                        // Refresh notifications
+                        window.refreshNotifications();
+
+                        // if chat showing , add message and show
+                        const chatMessages = document.getElementById('chat-messages');
+                        if (chatMessages.dataset.chatType === 'group' && chatMessages.dataset.chatId == groupId) {
+                            const isCurrentUser = data.sender.username === config.currentUsername;
+
+
+                            const messageData = {
+                                content: data.content,
+                                sender: {
+                                    username: data.sender.username,
+                                    avatar_url: data.sender.avatar_url || data.sender.avatar || '/static/images/default_avatar.png'
+                                },
+                                timestamp: data.timestamp,
+                                message_type: 'USER'
+                            };
+                            console.log('New message data t show: ', messageData)
+
+                            const messageHtml = renderMessage(messageData, isCurrentUser);
+
+                            chatMessages.insertAdjacentHTML('beforeend', messageHtml);
+                            chatMessages.scrollTop = chatMessages.scrollHeight;
+                            if (!isCurrentUser) {
+                                notificationSound.play().catch(error => {
+                                    logger.error('Error playing notification sound:', error);
+                                });
+                            }
+                        }
+                        logger.info(`Group message processed for group_id: ${groupId}, message_id: ${data.message_id}`);
+                    } else {
+                        logger.warn(`Group ${groupId} not found in config.groupsData`);
+                    }
+                } else {
+                    logger.warn(`Invalid group message type or ID mismatch: ${data.type}, group_id: ${data.group_id}`);
+                }
+            } catch (error) {
+                logger.error(`Error parsing group message for group_id: ${groupId}: ${error}`);
+            }
+        };
+
+
+        // Handle incoming private chat messages
+        window.handlePrivateChatMessage = function (chatId, message) {
+            try {
+                const data = JSON.parse(message.data);
+                const notificationSound = document.getElementById('notification-sound');
+                if (data.type === 'message' && data.chat_id == chatId) {
+                    logger.debug(`Processing new private chat message for chat_id: ${chatId}, message_id: ${data.message_id}`);
+                    const chatIndex = config.privateChatsData.findIndex(c => c.id == chatId);
+                    if (chatIndex !== -1) {
+                        config.privateChatsData[chatIndex].last_message = {
+                            content: data.content,
+                            sender: data.sender.username || 'System',
+                            timestamp: data.timestamp,
+                            id: data.message_id
+                        };
+                        const updatedChat = config.privateChatsData.splice(chatIndex, 1)[0];
+                        config.privateChatsData.unshift(updatedChat);
+                        renderPrivateChats(config.privateChatsData);
+
+                        // Refresh notifications
+                        window.refreshNotifications();
+                        // if chat showing , show the message
+                        const chatMessages = document.getElementById('chat-messages');
+                        if (chatMessages.dataset.chatType === 'private' && chatMessages.dataset.chatId == chatId) {
+                            const isCurrentUser = data.sender.username === config.currentUsername;
+
+
+                            const messageData = {
+                                content: data.content,
+                                sender: {
+                                    username: data.sender.username,
+                                    avatar_url: data.sender.avatar_url || data.sender.avatar || '/static/images/default_avatar.png'
+                                },
+                                timestamp: data.timestamp,
+                                message_type: 'USER'
+                            };
+
+                            const messageHtml = renderMessage(messageData, isCurrentUser);
+
+                            chatMessages.insertAdjacentHTML('beforeend', messageHtml);
+                            chatMessages.scrollTop = chatMessages.scrollHeight;
+                            if (!isCurrentUser) {
+                                notificationSound.play().catch(error => {
+                                    logger.error('Error playing notification sound:', error);
+                                });
+                            }
+                        }
+                        logger.info(`Private chat message processed for chat_id: ${chatId}, message_id: ${data.message_id}`);
+                    } else {
+                        logger.warn(`Private chat ${chatId} not found in config.privateChatsData`);
+                    }
+                } else {
+                    logger.warn(`Invalid private chat message type or ID mismatch: ${data.type}, chat_id: ${data.chat_id}`);
+                }
+            } catch (error) {
+                logger.error(`Error parsing private chat message for chat_id: ${chatId}: ${error}`);
+            }
+        };
+
+        // Handle user online status updates
+        window.handleUserStatusUpdate = function (message) {
+            console.log('📩 Received user_status_update message:', message);
+
+            // checking message structure
+            if (!message.user_id || typeof message.is_online === 'undefined') {
+                console.error('❌ Invalid user_status_update message format:', message);
+                return;
+            }
+
+            console.log(`🔄 Updating status for user_id: ${message.user_id}, is_online: ${message.is_online}`);
+
+            // update contactsData
+            let newContactsData = [...config.contactsData];
+            const contactIndex = newContactsData.findIndex(contact => contact.id === Number(message.user_id));
+            if (contactIndex !== -1) {
+                console.log(`✅ Found contact with ID ${message.user_id}. Updating is_online to ${message.is_online}`);
+                newContactsData[contactIndex].is_online = message.is_online;
+                config.contactsData = newContactsData;
+                console.log('📋 Updated contactsData:', config.contactsData);
+                renderContacts(newContactsData);
+            } else {
+                console.warn(`⚠️ Contact with ID ${message.user_id} not found in contactsData`);
+            }
+
+            // update privateChatsData
+            let newPrivateChatsData = [...config.privateChatsData];
+            const chatIndex = newPrivateChatsData.findIndex(chat => chat.other_user.username === message.username);
+            console.log('Chats : ', newPrivateChatsData)
+            console.log('message : ', message)
+            console.log('chatIndex : ', chatIndex)
+            if (chatIndex !== -1) {
+                console.log(`✅ Found private chat for user ID ${message.user_id}. Updating is_online to ${message.is_online}`);
+                newPrivateChatsData[chatIndex].other_user.is_online = message.is_online;
+                config.privateChatsData = newPrivateChatsData;
+                console.log('📋 Updated privateChatsData:', config.privateChatsData);
+                renderPrivateChats(newPrivateChatsData); // render private chat
+            } else {
+                console.warn(`⚠️ Private chat with user ID ${message.user_id} not found in privateChatsData`);
+            }
+
+            // update header chat
+            const chatMessages = document.getElementById('chat-messages');
+            const chatStatus = document.getElementById('chat-status');
+            const chatAvatar = document.getElementById('chat-avatar');
+            if (chatMessages && chatMessages.dataset.chatType === 'private' && chatMessages.dataset.chatId) {
+                const chatData = config.privateChatsData.find(c => c.id == chatMessages.dataset.chatId);
+                if (chatData && chatData.other_user.id === Number(message.user_id)) {
+                    console.log(`🎨 Updating chat header status for user ID ${message.user_id} to ${message.is_online ? 'Online' : 'Offline'}`);
+                    if (chatStatus) {
+                        chatStatus.textContent = message.is_online ? 'Online' : 'Offline';
+                        chatStatus.classList.toggle('text-blue-500', message.is_online);
+                        chatStatus.classList.toggle('text-gray-500', !message.is_online);
+                    }
+                    if (chatAvatar) {
+                        chatAvatar.classList.toggle('border-2', message.is_online);
+                        chatAvatar.classList.toggle('border-green-500', message.is_online);
+                    }
+                } else {
+                    console.log(`⏩ Skipped updating chat header: No matching chat data for user ID ${message.user_id}`);
+                }
+            } else {
+                console.log('⏩ Skipped updating chat header: Not in a private chat or no chatId');
+            }
+        };
+
+        // Initialize WebSocket connections
+        window.initWebSockets = function () {
+            const wsProtocol = window.location.protocol === 'https:' ? 'wss://' : 'ws://';
+            const wsHost = window.location.host;
+            const token = config.accessToken;
+            logger.debug('Starting WebSocket initialization...', {token, wsProtocol, wsHost});
+
+            if (!token) {
+                logger.error('No JWT token found in config.accessToken. Cannot initialize WebSocket connections.');
+                return;
+            }
+
+            // Notification WebSocket
+            if (config.currentUserData && config.currentUserData.id) {
+                const connectNotification = () => {
+                    const url = `${wsProtocol}${wsHost}/ws/notifications/${config.currentUserData.id}/?token=${encodeURIComponent(token)}`;
+                    logger.debug(`Attempting to connect Notification WebSocket: ${url}`);
+                    const notificationSocket = new WebSocket(url);
+
+                    notificationSocket.onopen = function () {
+                        logger.info(`Notification WebSocket connected for user: ${config.currentUserData.id}`);
+                    };
+
+                    notificationSocket.onmessage = function (event) {
+                        logger.debug('Notification WebSocket message:', event.data);
+                        try {
+                            const message = JSON.parse(event.data);
+                            window.handleNotificationMessage(message);
+                        } catch (error) {
+                            logger.error(`Error parsing notification message: ${error}`);
+                        }
+                    };
+
+                    notificationSocket.onclose = function (event) {
+                        logger.info(`Notification WebSocket disconnected: code=${event.code}, reason=${event.reason}`);
+                        logger.info('Attempting to reconnect Notification WebSocket in 5 seconds...');
+                        setTimeout(connectNotification, 5000);
+                    };
+
+                    notificationSocket.onerror = function (error) {
+                        logger.error(`Notification WebSocket error: ${error}`);
+                    };
+
+                    config.notificationSocket = notificationSocket;
+                };
+                connectNotification();
+            } else {
+                logger.error('User ID not available for Notification WebSocket');
+            }
+
+            // Online Status WebSocket
+            if (config.currentUserData && config.currentUserData.id) {
+                const connectOnlineStatus = () => {
+                    const url = `${wsProtocol}${wsHost}/ws/online_status/${config.currentUserData.id}/?token=${encodeURIComponent(token)}`;
+                    console.log(`🔗 Connecting to WebSocket: ${url}`);
+                    const onlineStatusSocket = new WebSocket(url);
+
+                    onlineStatusSocket.onopen = () => {
+                        console.log(`✅ WebSocket connected for user ${config.currentUserData.id}`);
+                    };
+
+                    onlineStatusSocket.onmessage = (event) => {
+                        console.log('📩 Received WebSocket message:', event.data);
+                        try {
+                            const message = JSON.parse(event.data);
+                            console.log('✅ Parsed message:', message);
+                            if (message.type === 'user_status_update') {
+                                console.log(`🚀 User ${message.user_id} is now ${message.is_online ? 'online' : 'offline'}`);
+                                window.handleUserStatusUpdate(message);
+                            }
+                        } catch (error) {
+                            console.error('❌ Error parsing message:', error, 'Raw:', event.data);
+                        }
+                    };
+
+                    onlineStatusSocket.onclose = (event) => {
+                        console.log(`🔌 WebSocket disconnected: code=${event.code}, reason=${event.reason}`);
+                        console.log('🔄 Reconnecting in 5 seconds...');
+                        setTimeout(connectOnlineStatus, 5000);
+                    };
+
+                    onlineStatusSocket.onerror = (error) => {
+                        console.error('❌ WebSocket error:', error);
+                    };
+
+                    config.onlineStatusSocket = onlineStatusSocket;
+                };
+                connectOnlineStatus();
+            } else {
+                console.error('User ID not available for online status WebSocket');
+            }
+
+            // Group WebSockets
+            config.groupSockets = config.groupSockets || {};
+            if (config.groupsData && Array.isArray(config.groupsData) && config.groupsData.length > 0) {
+                config.groupsData.forEach(group => {
+                    if (!config.groupSockets[group.id]) {
+                        const connectGroup = () => {
+                            const url = `${wsProtocol}${wsHost}/ws/group/${group.id}/?token=${encodeURIComponent(token)}`;
+                            logger.debug(`Attempting to connect Group WebSocket: ${url}`);
+                            const groupSocket = new WebSocket(url);
+
+                            groupSocket.onopen = function () {
+                                logger.info(`Group WebSocket connected for group: ${group.id} (${group.name || 'Unnamed Group'})`);
+                            };
+                            groupSocket.onmessage = function (event) {
+                                logger.debug('Group WebSocket message:', event.data);
+                                handleGroupMessage(group.id, event);
+                                console.log('Event: ', event.data);
+                            };
+
+                            groupSocket.onclose = function (event) {
+                                logger.info(`Group WebSocket disconnected for group: ${group.id}, code: ${event.code}, reason: ${event.reason}`);
+                                logger.info(`Attempting to reconnect Group WebSocket for group: ${group.id} in 5 seconds...`);
+                                setTimeout(connectGroup, 5000);
+                            };
+                            groupSocket.onerror = function (error) {
+                                logger.error(`Group WebSocket error for group: ${group.id}, error: ${error}`);
+                            };
+                            config.groupSockets[group.id] = groupSocket;
+                        };
+                        connectGroup();
+                    }
+                });
+            } else {
+                logger.info('No groups data available for WebSocket connections');
+            }
+
+            // Private Chat WebSockets
+            config.privateChatSockets = config.privateChatSockets || {};
+            if (config.privateChatsData && Array.isArray(config.privateChatsData) && config.privateChatsData.length > 0) {
+                config.privateChatsData.forEach(chat => {
+                    if (!config.privateChatSockets[chat.id]) {
+                        const connectPrivateChat = () => {
+                            const url = `${wsProtocol}${wsHost}/ws/private_chat/${chat.id}/?token=${encodeURIComponent(token)}`;
+                            logger.debug(`Attempting to connect Private Chat WebSocket: ${url}`);
+                            const chatSocket = new WebSocket(url);
+
+                            chatSocket.onopen = function () {
+                                logger.info(`Private chat WebSocket connected for chat: ${chat.id} (${chat.other_user?.username || 'Unknown'})`);
+                            };
+                            chatSocket.onmessage = function (event) {
+                                logger.debug('Private chat WebSocket message:', event.data);
+                                handlePrivateChatMessage(chat.id, event);
+                            };
+                            chatSocket.onclose = function (event) {
+                                logger.info(`Private chat WebSocket disconnected for chat: ${chat.id}, code: ${event.code}, reason: ${event.reason}`);
+                                logger.info(`Attempting to reconnect Private Chat WebSocket for chat: ${chat.id} in 5 seconds...`);
+                                setTimeout(connectPrivateChat, 5000);
+                            };
+                            chatSocket.onerror = function (error) {
+                                logger.error(`Private chat WebSocket error for chat: ${chat.id}, error: ${error}`);
+                            };
+                            config.privateChatSockets[chat.id] = chatSocket;
+                        };
+                        connectPrivateChat();
+                    }
+                });
+            } else {
+                logger.info('No private chats data available for WebSocket connections');
+            }
+
+            logger.info('All WebSocket connections initialized');
+        };
+
+
+        // Mark notification deleted via WebSocket
+        window.deleteNotification = function (notificationId) {
+            if (!config.notificationSocket || config.notificationSocket.readyState !== WebSocket.OPEN) {
+                logger.error('Notification WebSocket is not connected');
+                return;
+            }
+            const message = {
+                type: 'delete_notification',
+                notification_id: notificationId
+            };
+            config.notificationSocket.send(JSON.stringify(message));
+        };
+
+
+        // Date Convertor
+        window.formatRelativeDate = function (timestamp) {
+            if (!timestamp) return 'N/A';
+            const date = new Date(timestamp);
+            const now = new Date();
+            const diffInMs = now - date;
+            const diffInDays = Math.floor(diffInMs / (1000 * 60 * 60 * 24));
+
+            const timeString = date.toLocaleTimeString('en-US', {
+                hour: 'numeric',
+                minute: '2-digit',
+                hour12: true
+            });
+
+            if (diffInDays === 0) {
+                return `Today, ${timeString}`;
+            } else if (diffInDays === 1) {
+                return `Yesterday, ${timeString}`;
+            } else if (diffInDays < 7) {
+                return `${diffInDays} days ago, ${timeString}`;
+            } else {
+                return date.toLocaleDateString('en-US', {
+                    month: 'short',
+                    day: 'numeric',
+                    year: 'numeric'
+                }) + `, ${timeString}`;
+            }
+        }
+
+        // Perform logout: Remove tokens and redirect
+        window.logout = function () {
+            if (config.notificationSocket && config.notificationSocket.readyState === WebSocket.OPEN) {
+                console.log('🔌 Closing Notification WebSocket during logout');
+                config.notificationSocket.close();
+            }
+            if (config.onlineStatusSocket && config.onlineStatusSocket.readyState === WebSocket.OPEN) {
+                console.log('🔌 Closing Online Status WebSocket during logout');
+                config.onlineStatusSocket.close();
+            }
+            // close websockets of groups
+            Object.keys(config.groupSockets).forEach(groupId => {
+                if (config.groupSockets[groupId].readyState === WebSocket.OPEN) {
+                    console.log(`🔌 Closing Group WebSocket for group ${groupId} during logout`);
+                    config.groupSockets[groupId].close();
+                }
+            });
+            // close websockets of privatechats
+            Object.keys(config.privateChatSockets).forEach(chatId => {
+                if (config.privateChatSockets[chatId].readyState === WebSocket.OPEN) {
+                    console.log(`🔌 Closing Private Chat WebSocket for chat ${chatId} during logout`);
+                    config.privateChatSockets[chatId].close();
+                }
+            });
+            console.log('🗑️ Clearing localStorage tokens');
+            localStorage.removeItem('access_token');
+            localStorage.removeItem('refresh_token');
+            console.log('➡️ Redirecting to /user/logout');
+            window.location.href = '/user/logout';
+        };
+
+        // Setup logout link event listener
+        window.setupLogoutListener = function () {
+            const logoutLink = document.getElementById('logout-link');
+            if (logoutLink) {
+                logoutLink.addEventListener('click', function (event) {
+                    event.preventDefault();
+                    logout();
+                });
+            } else {
+                console.error('Logout link not found in DOM');
+            }
+        }
+
+        // Check access token validity
+        window.checkAccessToken = function () {
+            if (!config.accessToken) {
+                config.avatarElement.src = '';
+                config.usernameElement.textContent = 'Error: UnAuthorized User.';
+                console.log('You are an unauthorized user.');
+                logout();
+                return false;
+            }
+            console.log('Authorization successful.');
+            return true;
+        }
+
+        // Fetch user profile data
+        window.fetchUserProfile = async function () {
+            try {
+                const response = await fetch('/api/user/profile/', {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': `Bearer ${config.accessToken}`,
+                        'Content-Type': 'application/json',
+                    },
+                });
+                if (!response.ok) {
+                    if (response.status === 401) {
+                        console.log('Unauthorized: Invalid or expired token.');
+                        logout();
+                        return;
+                    }
+                    throw new Error('Failed to fetch user profile');
+                }
+                const data = await response.json();
+                config.currentUserData = data;
+                config.currentUsername = data.username || ''; // Set current username
+                renderUserProfile(config.currentUserData);
+            } catch (error) {
+                console.error('Error fetching user profile:', error);
+                config.usernameElement.textContent = 'Error loading profile';
+            }
+        }
+
+        // Fetch groups, private chats, and contacts data
+        window.fetchListData = async function () {
+            try {
+                const response = await fetch('/api/user/unified-list-items/?type=all', {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': `Bearer ${config.accessToken}`,
+                        'Content-Type': 'application/json',
+                    },
+                });
+                if (!response.ok) {
+                    if (response.status === 401) {
+                        console.log('Unauthorized: Invalid or expired token.');
+                        logout();
+                        return;
+                    }
+                    throw new Error(`Failed to fetch data: ${response.status}`);
+                }
+                const data = await response.json();
+                config.groupsData = data.groups || [];
+                config.privateChatsData = data.private_chats || [];
+                config.contactsData = data.contacts || [];
+                logger.debug('Fetched list data:', data);
+                renderGroups(data.groups);
+                renderPrivateChats(data.private_chats);
+                renderContacts(data.contacts);
+            } catch (error) {
+                console.error('Error fetching list data:', error);
+                config.groupsContainer.innerHTML = '<p class="empty-message text-xs text-gray-500">Error loading groups</p>';
+                config.privateChatsContainer.innerHTML = '<p class="empty-message text-xs text-gray-500">Error loading private chats</p>';
+                config.contactsContainer.innerHTML = '<p class="empty-message text-xs text-gray-500">Error loading contacts</p>';
+            }
+        };
+
+        // Fetch user profile unread notifications in last 1 day
+        window.fetchUserLastNotifications = async function () {
+            try {
+                const response = await fetch('/api/notifications?time_range=1d', {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': `Bearer ${config.accessToken}`,
+                        'Content-Type': 'application/json',
+                    },
+                });
+                if (!response.ok) {
+                    if (response.status === 401) {
+                        console.log('Unauthorized: Invalid or expired token.');
+                        logout();
+                        return;
+                    }
+                    throw new Error('Failed to fetch user notifications');
+                }
+                const data = await response.json();
+                config.notificationsData = data || [];
+                renderNotifications(config.notificationsData);
+
+            } catch (error) {
+                console.error('Error fetching notifications:', error);
+                config.notificationsContainer.innerHTML = '<p class="empty-message text-xs text-gray-500">Error loading notifications</p>';
+            }
+        }
+
+        // Render user profile
+        window.renderUserProfile = function (data) {
+            config.avatarElement.src = data.avatar || '';
+            config.usernameElement.textContent = data.username ? `@${data.username}` : 'Unknown User';
+        }
+
+        // Render groups
+        window.renderGroups = function (groups) {
+            if (!config.groupsContainer) {
+                console.error('groupsContainer is null');
+                return;
+            }
+            if (groups && Array.isArray(groups) && groups.length > 0) {
+                config.groupsContainer.innerHTML = groups.map(group => {
+                    let senderDisplay = '';
+
+                    if (group.last_message) {
+                        // check type of sender
+                        if (group.last_message.sender === null) {
+                            senderDisplay = 'System';
+                        } else if (typeof group.last_message.sender === 'object' && group.last_message.sender !== null) {
+                            senderDisplay = group.last_message.sender.username === config.currentUsername ?
+                                'Me' :
+                                group.last_message.sender.username;
+                        } else if (typeof group.last_message.sender === 'string') {
+                            senderDisplay = group.last_message.sender === config.currentUsername ?
+                                'Me' :
+                                group.last_message.sender;
+                        }
+                    }
+
+                    return `
+            <div class="flex items-center p-2 rounded-lg chat-item cursor-pointer" id="group-${group.id}" data-type="group" data-id="${group.id}">
+                <img src="${group.avatar_url || '/static/images/default_avatar.png'}" alt="Group Avatar" class="w-10 h-10 rounded-full mr-2 avatar">
+                <div class="flex-1">
+                    <p class="chat-name font-medium text-sm text-gray-800">${group.name || 'Unnamed Group'} <span class="text-xs text-gray-500">(${group.total_members || 0})</span></p>
+                    ${group.last_message ? `
+                        <p class="text-2xs text-gray-500">
+                            ${senderDisplay}:
+                            ${group.last_message.content.length > 30 ?
+                        group.last_message.content.substring(0, 30) + '...' :
+                        group.last_message.content
+                    }
+                        </p>
+                        <p class="timestamp text-3xs text-gray-400">${formatRelativeDate(group.last_message.timestamp)}</p>
+                    ` : ''}
+                </div>
+            </div>
+            `;
+                }).join('');
+
+                config.groupsContainer.querySelectorAll('.chat-item').forEach(item => {
+                    item.addEventListener('click', () => {
+                        const type = item.getAttribute('data-type');
+                        const id = item.getAttribute('data-id');
+                        window.loadChat(type, id);
+                    });
+                });
+            } else {
+                config.groupsContainer.innerHTML = '<p class="empty-message text-xs text-gray-500">No groups available.</p>';
+            }
+        };
+
+        //  renderPrivateChats
+        window.renderPrivateChats = function (chats) {
+            if (!config.privateChatsContainer) {
+                console.error('❌ privateChatsContainer is null');
+                return;
+            }
+            console.log('🎨 Rendering private chats:', chats);
+            if (chats && Array.isArray(chats) && chats.length > 0) {
+                config.privateChatsContainer.innerHTML = chats.map(chat => {
+                    let senderDisplay = '';
+                    if (chat.last_message) {
+                        if (chat.last_message.sender === null) {
+                            senderDisplay = 'System';
+                        } else if (typeof chat.last_message.sender === 'object' && chat.last_message.sender !== null) {
+                            senderDisplay = chat.last_message.sender.username === config.currentUsername ?
+                                'Me' : chat.last_message.sender.username;
+                        } else if (typeof chat.last_message.sender === 'string') {
+                            senderDisplay = chat.last_message.sender === config.currentUsername ?
+                                'Me' : chat.last_message.sender;
+                        }
+                    }
+                    return `
+                <div class="flex items-center p-2 rounded-lg chat-item cursor-pointer" id="chat-${chat.id}" data-type="private" data-id="${chat.id}">
+                    <div class="relative">
+                        <img src="${chat.other_user.avatar_url || '/static/images/default_avatar.png'}" alt="User Avatar" class="w-10 h-10 rounded-full mr-2 avatar ${chat.other_user.is_online ? 'border-2 border-green-500' : ''}">
+                        <span class="absolute bottom-0 right-0 w-3 h-3 ${chat.other_user.is_online ? 'bg-green-500' : 'bg-gray-400'} border-2 border-white rounded-full"></span>
+                    </div>
+                    <div class="flex-1">
+                        <p class="chat-name font-medium text-sm text-gray-800">${chat.other_user.username || 'Unknown'}</p>
+                        ${chat.last_message ? `
+                            <p class="text-2xs text-gray-500">
+                                ${senderDisplay}:
+                                ${chat.last_message.content.length > 30 ?
+                        chat.last_message.content.substring(0, 30) + '...' :
+                        chat.last_message.content
+                    }
+                            </p>
+                            <p class="timestamp text-3xs text-gray-400">${formatRelativeDate(chat.last_message.timestamp)}</p>
+                        ` : ''}
+                    </div>
+                </div>
+            `;
+                }).join('');
+                console.log('✅ Private chats rendered successfully');
+
+                config.privateChatsContainer.querySelectorAll('.chat-item').forEach(item => {
+                    item.addEventListener('click', () => {
+                        const type = item.getAttribute('data-type');
+                        const id = item.getAttribute('data-id');
+                        window.loadChat(type, id);
+                    });
+                });
+            } else {
+                config.privateChatsContainer.innerHTML = '<p class="empty-message text-xs text-gray-500">No private chats available.</p>';
+                console.log('⚠️ No private chats to render');
+            }
+        };
+
+        // Render contacts
+        window.renderContacts = function (contacts) {
+            if (!config.contactsContainer) {
+                console.error('❌ contactsContainer is null');
+                return;
+            }
+            console.log('🎨 Rendering contacts:', contacts);
+            if (contacts && contacts.length > 0) {
+                config.contactsContainer.innerHTML = contacts.map(contact => `
+            <div class="flex items-center p-2 rounded-lg chat-item cursor-pointer" id="contact-${contact.id}" data-type="contact" data-id="${contact.id}">
+                <div class="relative">
+                    <img src="${contact.avatar_url}" alt="Contact Avatar" class="w-10 h-10 rounded-full mr-2 avatar ${contact.is_online ? 'border-2 border-green-500' : ''}">
+                    ${contact.is_online ? '<span class="absolute bottom-0 right-0 w-3 h-3 bg-green-500 border-2 border-white rounded-full"></span>' : ''}
+                </div>
+                <div class="flex-1">
+                    <p class="chat-name font-medium text-sm text-gray-800">${contact.username}</p>
+                </div>
+            </div>
+        `).join('');
+                console.log('✅ Contacts rendered successfully');
+            } else {
+                config.contactsContainer.innerHTML = '<p class="empty-message text-xs text-gray-500">No contacts available.</p>';
+                console.log('⚠️ No contacts to render');
+            }
+        };
+
+        // Render Notifications
+        window.renderNotifications = function (notifications) {
+            if (!config.notificationsContainer) {
+                console.error('notificationsContainer is null');
+                return;
+            }
+            const notificationCountElement = document.getElementById('notification-count');
+
+            if (notifications && Array.isArray(notifications) && notifications.length > 0) {
+                config.notificationsContainer.innerHTML = notifications.map(notification => {
+                    const messageContent = notification.message && notification.message.content
+                        ? (notification.message.content.length > 40
+                            ? notification.message.content.substring(0, 40) + '...'
+                            : notification.message.content)
+                        : 'No message content';
+                    const senderUsername = notification.message && notification.message.sender && notification.message.sender.username
+                        ? notification.message.sender.username
+                        : 'System';
+                    return `
+                <div class="p-2 bg-gray-100 rounded-lg mb-2 fade-in cursor-pointer" data-notification-id="${notification.id}">
+                    <p class="notification-content text-xs text-gray-700">
+                        ${senderUsername}: ${messageContent}
+                    </p>
+                    <p class="timestamp text-2xs text-gray-500">
+                        ${notification.message && notification.message.timestamp
+                        ? formatRelativeDate(notification.message.timestamp)
+                        : 'No timestamp'}
+                    </p>
+                </div>
+            `;
+                }).join('');
+
+                config.notificationsContainer.querySelectorAll('[data-notification-id]').forEach(item => {
+                    item.addEventListener('click', () => {
+                        const notificationId = item.getAttribute('data-notification-id');
+                        deleteNotification(notificationId);
+                    });
+                });
+
+                if (notificationCountElement) {
+                    notificationCountElement.textContent = notifications.length;
+                    notificationCountElement.classList.remove('hidden');
+                    notificationCountElement.style.display = 'inline-block';
+                    notificationCountElement.style.visibility = 'visible';
+                    notificationCountElement.style.opacity = '1';
+                }
+            } else {
+                config.notificationsContainer.innerHTML = '<p class="empty-message text-xs text-gray-500">No notifications.</p>';
+                if (notificationCountElement) {
+                    notificationCountElement.textContent = '0';
+                    notificationCountElement.classList.add('hidden');
+                }
+            }
+        };
+
+
+        // refresh notifications 
+        window.refreshNotifications = async function () {
+            try {
+                logger.debug('Refreshing notifications...');
+                const response = await fetch('/api/notifications/', {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': `Bearer ${config.accessToken}`,
+                        'Content-Type': 'application/json',
+                    },
+                });
+
+                if (response.ok) {
+                    const notifications = await response.json();
+                    config.notificationsData = notifications;
+                    renderNotifications(config.notificationsData);
+                    logger.info('Notifications refreshed successfully');
+                } else {
+                    logger.error('Failed to refresh notifications');
+                }
+            } catch (error) {
+                logger.error(`Error refreshing notifications: ${error}`);
+            }
+        };
+
+        // Toggle Chats and Contacts
+        window.toggleChatsContacts = function () {
+            const contactListIcon = document.getElementById('contact-list-icon');
+            const contactListButton = document.getElementById('contact-list');
+            const privateChatsTitle = document.getElementById('private-chats-title');
+
+            if (!contactListIcon || !contactListButton || !privateChatsTitle) {
+                console.error('Toggle elements (contact-list-icon, contact-list, private-chats-title) not found in DOM');
+                return;
+            }
+
+            window.isShowingContacts = !window.isShowingContacts; // Toggle state
+
+            if (window.isShowingContacts) {
+                config.privateChatsContainer.classList.add('hidden');
+                config.contactsContainer.classList.remove('hidden');
+                privateChatsTitle.textContent = 'Contacts';
+                contactListButton.title = 'Toggle to Private Chats';
+                contactListIcon.innerHTML = `
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                      d="M17 20h5v-2a2 2 0 00-2-2h-3m-2 4H4a2 2 0 01-2-2V6a2 2 0 012-2h5m7 0h5v2a2 2 0 01-2 2h-3m-2-4H4"/>
+            </svg>
+        `;
+                renderContacts(config.contactsData); // Force re-render contacts
+            } else {
+                config.privateChatsContainer.classList.remove('hidden');
+                config.contactsContainer.classList.add('hidden');
+                privateChatsTitle.textContent = 'Private Chats';
+                contactListButton.title = 'Toggle to Contacts';
+                contactListIcon.innerHTML = `
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                      d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
+            </svg>
+        `;
+                renderPrivateChats(config.privateChatsData); // Force re-render private chats
+            }
+        }
+
+        // Handle universal search with dynamic type and result rendering
+        window.handleSearch = async function (query, searchType, resultContainer, onResultClick, onError) {
+            if (!config.accessToken) {
+                console.error('No access token found for search');
+                resultContainer.innerHTML = '<p class="p-2 text-gray-500 text-sm">Error: Please log in to search.</p>';
+                return;
+            }
+
+            if (query.length < 2) {
+                resultContainer.innerHTML = '<p class="p-2 text-gray-500 text-sm">Type at least 2 characters to search.</p>';
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/universal/search/?type=${searchType}&q=${encodeURIComponent(query)}`, {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': `Bearer ${config.accessToken}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+
+                if (!response.ok) {
+                    if (response.status === 401) {
+                        console.log('Unauthorized: Invalid or expired token.');
+                        logout();
+                        return;
+                    }
+                    throw new Error(`Search failed: ${response.status}`);
+                }
+
+                const data = await response.json();
+                resultContainer.innerHTML = '';
+
+                if (searchType === 'users') {
+                    // Render only users for contact management search
+                    if (data.results && data.results.users && data.results.users.length > 0) {
+                        resultContainer.innerHTML = data.results.users.map(user => `
+                    <div class="flex items-center p-2 hover:bg-gray-200 cursor-pointer rounded" data-type="user" data-id="${user.id}" data-username="${user.username}">
+                        <img src="${user.avatar_url || '/static/images/default_avatar.png'}" alt="${user.username || 'User'} Avatar" class="w-10 h-10 rounded-full mr-2 avatar">
+                        <div class="flex-1">
+                            <p class="chat-name font-medium text-sm text-gray-800">${user.username || 'Unknown'} ${user.full_name ? `(${user.full_name})` : ''}</p>
+                            <p class="text-2xs text-gray-500">User</p>
+                        </div>
+                    </div>
+                `).join('');
+
+                        // Add click event listeners for user selection
+                        resultContainer.querySelectorAll('[data-type="user"]').forEach(item => {
+                            item.addEventListener('click', (event) => {
+                                const username = item.getAttribute('data-username');
+                                const id = item.getAttribute('data-id');
+                                onResultClick({id, type: 'user', name: username}, event);
+                            });
+                        });
+                    } else {
+                        resultContainer.innerHTML = '<p class="p-2 text-gray-500 text-sm">No users found.</p>';
+                    }
+                } else {
+                    // For sidebar search (contacts, groups, private chats)
+                    const notificationsTitle = document.querySelector('h2.content-section');
+                    const notificationCount = document.getElementById('notification-count');
+                    if (notificationsTitle) notificationsTitle.classList.add('hidden');
+                    if (notificationCount) notificationCount.classList.add('hidden');
+
+                    if (data.results && Object.keys(data.results).length > 0) {
+                        window.notificationsContent = config.notificationsContainer.innerHTML; // Save current notifications content
+
+                        const renderSection = (title, items, type) => {
+                            if (!items || items.length === 0) return '';
+                            let html = `<h3 class="text-sm font-medium text-gray-600 px-2 py-1">${title}</h3>`;
+                            html += items.map(item => {
+                                const displayName = type === 'group' ? item.name :
+                                    type === 'private_chat' ?
+                                        (item.user_1?.username === config.currentUsername ? item.user_2?.username : item.user_1?.username) :
+                                        item.username;
+                                const fullName = type === 'contact' && item.first_name && item.last_name
+                                    ? `${item.first_name} ${item.last_name}` : '';
+                                const lastMessage = item.last_message || (item.messages && item.messages.length > 0 ? item.messages[0] : null);
+                                return `
+                            <div class="flex items-center p-2 hover:bg-gray-200 cursor-pointer rounded" data-type="${type}" data-id="${item.id}">
+                                <img src="${item.avatar_url || '/static/images/default_avatar.png'}" alt="${displayName || 'Item'} Avatar" class="w-10 h-10 rounded-full mr-2 avatar">
+                                <div class="flex-1">
+                                    <p class="chat-name font-medium text-sm text-gray-800">${displayName || 'Unknown'} ${fullName ? `(${fullName})` : ''}</p>
+                                    ${lastMessage && (type === 'group' || type === 'private_chat') ? `
+                                        <p class="text-2xs text-gray-500">
+                                            ${lastMessage.sender && lastMessage.sender.username === config.currentUsername ? 'Me' : (lastMessage.sender?.username || 'Unknown')}:
+                                            ${lastMessage.content.length > 45 ? lastMessage.content.substring(0, 45) + '...' : lastMessage.content}
+                                        </p>
+                                        <p class="timestamp text-3xs text-gray-400">${formatRelativeDate(lastMessage.timestamp)}</p>
+                                    ` : type === 'contact' ? `
+                                        <p class="text-2xs text-gray-500">Contact</p>
+                                    ` : ''}
+                                </div>
+                            </div>
+                        `;
+                            }).join('');
+                            return html;
+                        };
+
+                        resultContainer.innerHTML = `
+                    ${renderSection('Contacts', data.results.contacts || [], 'contact')}
+                    ${renderSection('Groups', data.results.groups || [], 'group')}
+                    ${renderSection('Private Chats', data.results.private_chats || [], 'private_chat')}
+                `;
+
+                        // Ensure the container is visible
+                        resultContainer.classList.remove('hidden');
+                        resultContainer.style.display = 'block';
+
+                        resultContainer.querySelectorAll('[data-type]').forEach(item => {
+                            item.addEventListener('click', (event) => {
+                                const type = item.getAttribute('data-type');
+                                const id = item.getAttribute('data-id');
+                                const selectedItem = [...(data.results.contacts || []), ...(data.results.groups || []), ...(data.results.private_chats || [])]
+                                    .find(item => item.id == id && type === (item.name ? 'group' : item.user_1 ? 'private_chat' : 'contact'));
+                                onResultClick({id, type, ...selectedItem}, event);
+                                if (type === 'group' || type === 'private_chat') {
+                                    window.loadChat(type === 'group' ? 'group' : 'private', id);
+                                    resultContainer.innerHTML = window.notificationsContent;
+                                    if (notificationsTitle) {
+                                        notificationsTitle.classList.remove('hidden');
+                                        notificationsTitle.textContent = 'Unread Notifications';
+                                    }
+                                    if (notificationCount) notificationCount.classList.remove('hidden');
+                                    document.getElementById('search-users').value = '';
+                                } else if (type === 'contact') {
+                                    handleContactSelection(id);
+                                }
+                            });
+                        });
+                    } else {
+                        resultContainer.innerHTML = '<p class="p-2 text-gray-500 text-sm">No results found.</p>';
+                    }
+                }
+            } catch (error) {
+                console.error('Error during search:', error);
+                if (onError) {
+                    onError(error.message);
+                } else {
+                    resultContainer.innerHTML = '<p class="p-2 text-gray-500 text-sm">Error searching. Please try again.</p>';
+                }
+            }
+        }
+
+
+        window.loadChat = async function (type, id) {
+            logger.debug(`Loading chat: type=${type}, id=${id}`);
+            const sidebar = document.getElementById('sidebar');
+            const toggleSidebarButton = document.getElementById('toggle-sidebar');
+            const chatHeader = document.getElementById('chat-header');
+            const chatMessages = document.getElementById('chat-messages');
+            const chatInput = document.getElementById('chat-input');
+            const defaultMessage = document.getElementById('default-message');
+            const chatAvatar = document.getElementById('chat-avatar');
+            const chatName = document.getElementById('chat-name');
+            const chatStatus = document.getElementById('chat-status');
+
+            // Checking existence
+            logger.debug('DOM elements:', {
+                sidebar,
+                toggleSidebarButton,
+                chatHeader,
+                chatMessages,
+                chatInput,
+                defaultMessage,
+                chatAvatar,
+                chatName,
+                chatStatus
+            });
+            if (!sidebar || !toggleSidebarButton || !chatHeader || !chatMessages || !chatInput || !defaultMessage || !chatAvatar || !chatName || !chatStatus) {
+                logger.error('One or more DOM elements are missing for loadChat');
+                return;
+            }
+
+            // hide sidebar
+            logger.debug('Sidebar hidden status before toggle:', sidebar.classList.contains('sidebar-hidden'));
+            if (!sidebar.classList.contains('sidebar-hidden')) {
+                logger.debug('Toggling sidebar');
+                toggleSidebarButton.click();
+            }
+            logger.debug('Sidebar hidden status after toggle:', sidebar.classList.contains('sidebar-hidden'));
+
+            // Show parts of chats
+            logger.debug('Removing hidden class and setting display styles for chat elements');
+            chatHeader.classList.remove('hidden');
+            chatMessages.classList.remove('hidden');
+            chatInput.classList.remove('hidden');
+            defaultMessage.classList.add('hidden');
+
+            // Ensure styling 
+            chatHeader.style.display = 'flex';
+            chatMessages.style.display = 'flex';
+            chatInput.style.display = 'flex';
+            defaultMessage.style.display = 'none';
+            chatHeader.style.visibility = 'visible';
+            chatMessages.style.visibility = 'visible';
+            chatInput.style.visibility = 'visible';
+            chatHeader.style.opacity = '1';
+            chatMessages.style.opacity = '1';
+            chatInput.style.opacity = '1';
+
+            logger.debug('Chat elements classes:', {
+                chatHeader: chatHeader.classList,
+                chatMessages: chatMessages.classList,
+                chatInput: chatInput.classList,
+                defaultMessage: defaultMessage.classList
+            });
+            logger.debug('Chat elements styles:', {
+                chatHeaderDisplay: window.getComputedStyle(chatHeader).display,
+                chatMessagesDisplay: window.getComputedStyle(chatMessages).display,
+                chatInputDisplay: window.getComputedStyle(chatInput).display,
+                defaultMessageDisplay: window.getComputedStyle(defaultMessage).display
+            });
+
+            // Finding current chat with dataset
+            chatMessages.dataset.chatType = type;
+            chatMessages.dataset.chatId = id;
+            logger.debug('Chat messages dataset:', chatMessages.dataset);
+
+            // Set chat header
+            let chatData;
+            if (type === 'group') {
+                chatData = config.groupsData.find(g => g.id == id);
+                logger.debug('Group chat data:', chatData);
+                if (!chatData) {
+                    logger.error(`Group with id ${id} not found in config.groupsData`);
+                    chatMessages.innerHTML = '<p class="text-gray-500 text-center">Group not found.</p>';
+                    return;
+                }
+                chatAvatar.src = chatData.avatar_url || '/static/images/default_avatar.png';
+                chatName.textContent = chatData.name || 'Unnamed Group';
+                chatStatus.textContent = `(${chatData.total_members || 0} members)`;
+            } else if (type === 'private') {
+                chatData = config.privateChatsData.find(c => c.id == id);
+                logger.debug('Private chat data:', chatData);
+                if (!chatData) {
+                    logger.error(`Private chat with id ${id} not found in config.privateChatsData`);
+                    chatMessages.innerHTML = '<p class="text-gray-500 text-center">Chat not found.</p>';
+                    return;
+                }
+                chatAvatar.src = chatData.other_user?.avatar_url || '/static/images/default_avatar.png';
+                chatName.textContent = chatData.other_user?.username || 'Unknown';
+                chatStatus.textContent = chatData.other_user?.is_online ? 'Online' : 'Offline';
+            } else {
+                logger.error(`Invalid chat type: ${type}`);
+                return;
+            }
+
+            // get history
+            logger.debug('Fetching chat messages...');
+            await fetchChatMessages(type, id, chatMessages);
+
+            // Setup message sending
+            logger.debug('Setting up message sending...');
+            setupMessageSending(type, id);
+        };
+
+        // Get history via API
+        async function fetchChatMessages(type, id, chatMessages) {
+            try {
+                const param = type === 'group' ? `group_id=${id}` : `private_chat_id=${id}`;
+                const endpoint = `/api/messages/?${param}`;
+                logger.debug(`Fetching messages from endpoint: ${endpoint}`);
+                const response = await fetch(endpoint, {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': `Bearer ${config.accessToken}`,
+                        'Content-Type': 'application/json',
+                    },
+                });
+
+                logger.debug(`Response status: ${response.status}, statusText: ${response.statusText}`);
+                if (!response.ok) {
+                    if (response.status === 403) {
+                        logger.error('Unauthorized access to messages');
+                        chatMessages.innerHTML = '<p class="text-gray-500 text-center">You are not authorized to view these messages.</p>';
+                        return;
+                    }
+                    throw new Error(`Failed to fetch messages: ${response.status}`);
+                }
+
+                const messages = await response.json();
+
+                logger.debug('Fetched messages:', messages);
+                if (!Array.isArray(messages)) {
+                    logger.error('Messages is not an array:', messages);
+                    chatMessages.innerHTML = '<p class="text-gray-500 text-center">Invalid messages format.</p>';
+                    return;
+                }
+                console.log('message: ', messages)
+                renderMessages(messages, chatMessages);
+            } catch (error) {
+                logger.error(`Error fetching messages for ${type} ${id}: ${error}`);
+                chatMessages.innerHTML = '<p class="text-gray-500 text-center">Error loading messages.</p>';
+            }
+        }
+
+        // Common function to render one message
+        window.renderMessage = function (message, isCurrentUser = false) {
+            const senderUsername = message.sender && message.sender.username ? message.sender.username : 'System';
+
+            if (message.message_type === 'SYSTEM') {
+                return `
+            <div class="message p-2 mb-2 rounded-lg bg-gray-200 text-center max-w-[70%] mx-auto text-xs text-gray-600">
+                <p class="break-words whitespace-pre-wrap">${message.content}</p>
+                <p class="text-2xs text-gray-400">${formatRelativeDate(message.timestamp)}</p>
+            </div>
+        `;
+            } else {
+                const alignment = isCurrentUser ? 'ml-auto pr-0' : 'mr-auto pl-0';
+                const profilePosition = isCurrentUser ? 'order-last ml-2' : 'order-first mr-2';
+                const bubbleColor = isCurrentUser ? 'bg-blue-100' : 'bg-gray-100';
+
+                // Decide for avatar
+                const avatarSrc = (message.sender && message.sender.avatar_url) ||
+                    (message.sender && message.sender.avatar) ||
+                    '/static/images/default_avatar.png';
+
+                return `
+            <div class="message flex mb-2 ${alignment}">
+                <div class="flex items-start ${bubbleColor} p-2 rounded-lg max-w-[70%]">
+                    <div class="${profilePosition} flex-shrink-0">
+                        <img src="${avatarSrc}" alt="${senderUsername}" class="w-8 h-8 rounded-full" />
+                    </div>
+                    <div class="min-w-0 flex-1"> 
+                        <p class="text-xs mb-3 font-medium text-gray-500 truncate">${senderUsername}</p>
+                        <p class="text-sm mb-3 text-gray-700 break-words whitespace-pre-wrap overflow-hidden">${message.content}</p>
+                        <p class="text-2xs  text-gray-400">${formatRelativeDate(message.timestamp)}</p>
+                    </div>
+                </div>
+            </div>
+        `;
+            }
+        };
+
+        function renderMessages(messages, chatMessages) {
+            logger.debug('Rendering messages:', messages);
+
+            if (messages.length > 0) {
+                chatMessages.innerHTML = messages.reverse().map(message => {
+                    const senderUsername = message.sender && message.sender.username ? message.sender.username : 'System';
+                    const isCurrentUser = senderUsername === config.currentUsername;
+                    return renderMessage(message, isCurrentUser);
+                }).join('');
+            } else {
+                chatMessages.innerHTML = '<p class="text-gray-500 text-center">No messages yet.</p>';
+            }
+
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+            logger.debug('Messages rendered, scrollTop set to:', chatMessages.scrollHeight);
+        }
+
+        // Setup message sending
+        function setupMessageSending(type, id) {
+            const messageInput = document.getElementById('message-input');
+            const sendMessageButton = document.getElementById('send-message');
+            const socket = type === 'group' ? config.groupSockets[id] : config.privateChatSockets[id];
+            const notificationSound = document.getElementById('notification-sound');
+            if (!messageInput || !sendMessageButton) {
+                logger.error('Message input or send button not found');
+                return;
+            }
+
+            // send message via websocket 
+            const sendMessage = () => {
+                const content = messageInput.value.trim();
+                if (content && socket && socket.readyState === WebSocket.OPEN) {
+                    socket.send(JSON.stringify({
+                        type: 'message',
+                        content: content,
+                    }));
+                    messageInput.value = ''; // clear input after send
+                    notificationSound.play().catch(error => {
+                        logger.error('Error playing notification sound:', error);
+                    });
+                } else if (!content) {
+                    logger.warn('Empty message content');
+                } else if (!socket || socket.readyState !== WebSocket.OPEN) {
+                    logger.error('WebSocket is not connected');
+                    alert('Cannot send message: WebSocket is not connected.');
+                }
+            };
+
+            sendMessageButton.onclick = sendMessage;
+
+            // send message with Enter
+            messageInput.onkeypress = (e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    sendMessage();
+                }
+            };
+        }
+
+        // Initialize application
+        window.init = async function () {
+            setupLogoutListener();
+            const contactListButton = document.getElementById('contact-list');
+            if (contactListButton) {
+                contactListButton.addEventListener('click', toggleChatsContacts);
+            } else {
+                console.error('Contact list button not found in DOM');
+            }
+            if (checkAccessToken()) {
+                const searchInput = document.getElementById('search-users');
+                const notificationsTitle = document.querySelector('h2.content-section');
+                const notificationCount = document.getElementById('notification-count');
+                if (searchInput) {
+                    searchInput.addEventListener('input', () => {
+                        if (searchInput.value.length === 0) {
+                            renderNotifications(config.notificationsData);
+                            const notificationsTitle = document.querySelector('h2.content-section');
+                            const notificationCount = document.getElementById('notification-count');
+                            if (notificationsTitle) {
+                                notificationsTitle.classList.remove('hidden');
+                                notificationsTitle.style.display = 'flex !important';
+                                notificationsTitle.textContent = 'Unread Notifications';
+                            }
+                            if (notificationCount) {
+                                notificationCount.textContent = config.notificationsData.length || '0';
+                                notificationCount.classList.remove('hidden');
+                                notificationCount.style.display = 'inline-block';
+                                notificationCount.style.visibility = 'visible';
+                                notificationCount.style.opacity = '1';
+                                // Force DOM repaint to ensure visibility
+                                notificationCount.style.display = 'none';
+                                notificationCount.offsetHeight; // Trigger reflow
+                                notificationCount.style.display = 'inline-block';
+                            }
+                        } else {
+                            handleSearch(
+                                searchInput.value,
+                                'sidebar-search',
+                                config.notificationsContainer,
+                                (item, event) => {
+                                    console.log('Selected item:', item);
+                                },
+                                (error) => {
+                                    console.error('Search error:', error);
+                                }
+                            );
+                        }
+                    });
+                } else {
+                    console.error('Search input not found in DOM');
+                }
+
+                // wait to fetch all first load data
+                await Promise.all([
+                    fetchUserProfile(), // fill the variable : config.currentUserData
+                    fetchListData(),   // fill the variable : config.groupsData و config.privateChatsData
+                    fetchUserLastNotifications() // fill the variable : config.notificationsData
+                ]);
+
+                // after fetching data
+                initWebSockets();
+            }
+        }
+
+        // Run initialization
+        init();
+    })();
+</script>
+
+<script id="modals">
+    // Initialize modal handling for group creation, private chat, and contact management
+    function initModals() {
+        const accessToken = localStorage.getItem('access_token');
+        const newGroupButton = document.getElementById('new-group-button');
+        const startChatButton = document.getElementById('start-chat-button');
+        const manageContactButton = document.getElementById('manage-contact-button');
+        const searchContactButton = document.getElementById('search-contact-button');
+        const manageContactSearch = document.getElementById('manage-contact-search');
+        const addContactSubmit = document.getElementById('add-contact-submit');
+        const removeContactSubmit = document.getElementById('remove-contact-submit');
+        const closeNewGroupModal = document.getElementById('close-new-group-modal');
+        const closeStartChatModal = document.getElementById('close-start-chat-modal');
+        const closeManageContactModal = document.getElementById('close-manage-contact-modal');
+        // Attach event listeners for modal buttons
+        newGroupButton.addEventListener('click', () => handleOpenNewGroupModal());
+        startChatButton.addEventListener('click', () => handleOpenStartChatModal());
+        if (manageContactButton) {
+            manageContactButton.addEventListener('click', () => openModal('manage-contact-modal'));
+        }
+        if (searchContactButton) {
+            searchContactButton.addEventListener('click', () => handleContactSearch());
+        }
+        if (manageContactSearch) {
+            manageContactSearch.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault(); // Prevent form submission
+                    handleContactSearch();
+                }
+            });
+        }
+        closeNewGroupModal.addEventListener('click', () => closeModal('new-group-modal'));
+        closeStartChatModal.addEventListener('click', () => closeModal('start-chat-modal'));
+        closeManageContactModal.addEventListener('click', () => closeModal('manage-contact-modal'));
+        // Add click listeners for disabled buttons to show user-friendly messages
+        if (addContactSubmit) {
+            addContactSubmit.addEventListener('click', (e) => {
+                if (addContactSubmit.disabled) {
+                    e.preventDefault();
+                    const contactUsername = document.getElementById('manage-contact-search').dataset.selectedUsername;
+                    if (contactUsername) {
+                        document.getElementById('contact-error').innerText = `Cannot add ${contactUsername} because they are already in your contacts.`;
+                    } else {
+                        document.getElementById('contact-error').innerText = 'Please search and select a contact to add.';
+                    }
+                }
+            });
+        }
+        if (removeContactSubmit) {
+            removeContactSubmit.addEventListener('click', (e) => {
+                if (removeContactSubmit.disabled) {
+                    e.preventDefault();
+                    const contactUsername = document.getElementById('manage-contact-search').dataset.selectedUsername;
+                    if (contactUsername) {
+                        document.getElementById('contact-error').innerText = `Cannot remove ${contactUsername} because they are not in your contacts.`;
+                    } else {
+                        document.getElementById('contact-error').innerText = 'Please search and select a contact to remove.';
+                    }
+                }
+            });
+        }
+        // Attach form submission handlers
+        document.getElementById('create-group-form').addEventListener('submit', (e) => handleCreateGroupSubmit(e, accessToken));
+        document.getElementById('start-chat-form').addEventListener('submit', (e) => handleStartChatSubmit(e, accessToken));
+        document.getElementById('manage-contact-form').addEventListener('submit', (e) => handleManageContactSubmit(e, accessToken));
+    }
+
+    // Open a modal by ID
+    function openModal(modalId) {
+        const modal = document.getElementById(modalId);
+        modal.classList.add('active');
+        // Clear errors on open
+        const errorDiv = modal.querySelector('[id$="-error"]');
+        if (errorDiv) errorDiv.innerText = '';
+    }
+
+    // Close a modal by ID
+    function closeModal(modalId) {
+        const modal = document.getElementById(modalId);
+        modal.classList.remove('active');
+    }
+
+    // Populate select element with contacts
+    function populateContactSelect(selectElementId) {
+        const selectElement = document.getElementById(selectElementId);
+        selectElement.innerHTML = '';
+        if (config.contactsData && config.contactsData.length > 0) {
+            config.contactsData.forEach(contact => {
+                const option = document.createElement('option');
+                option.value = contact.username;
+                option.textContent = `${contact.username} (${contact.full_name || 'No Name'})`;
+                selectElement.appendChild(option);
+            });
+        } else {
+            const option = document.createElement('option');
+            option.textContent = 'No contacts available';
+            option.disabled = true;
+            selectElement.appendChild(option);
+        }
+    }
+
+    // Open new group modal and populate contacts
+    function handleOpenNewGroupModal() {
+        populateContactSelect('memberIds', true); // Use username for group creation
+        openModal('new-group-modal');
+    }
+
+    // Open start chat modal and populate contacts
+    function handleOpenStartChatModal() {
+        populateContactSelect('otherUser');
+        openModal('start-chat-modal');
+    }
+
+    // Handle contact search when search button is clicked
+    async function handleContactSearch() {
+        const manageContactSearch = document.getElementById('manage-contact-search');
+        const manageContactResults = document.getElementById('manage-contact-results');
+        const addContactSubmit = document.getElementById('add-contact-submit');
+        const removeContactSubmit = document.getElementById('remove-contact-submit');
+        const errorDiv = document.getElementById('contact-error');
+        errorDiv.innerText = ''; // Clear previous error
+        const query = manageContactSearch.value.trim();
+
+        // Clear previous results and disable buttons
+        manageContactResults.innerHTML = '';
+        addContactSubmit.disabled = true;
+        removeContactSubmit.disabled = true;
+
+        // Use global handleSearch for searching users
+        await window.handleSearch(query, 'users', manageContactResults, (item, event) => {
+            manageContactSearch.value = item.name; // Set search input to selected username
+            manageContactSearch.dataset.selectedUserId = item.id; // Store user ID
+            manageContactSearch.dataset.selectedUsername = item.name; // Store username
+
+            // Highlight the clicked item
+            const resultItems = manageContactResults.querySelectorAll('div');
+            resultItems.forEach(div => div.classList.remove('bg-blue-100')); // Remove previous highlight
+            if (event && event.target.closest('div')) {
+                event.target.closest('div').classList.add('bg-blue-100'); // Highlight clicked item
+            }
+
+            // Check if the user is already a contact
+            const isContact = window.config.contactsData.some(contact => contact.username === item.name);
+            addContactSubmit.disabled = isContact; // Disable "Add" if already a contact
+            removeContactSubmit.disabled = !isContact; // Enable "Remove" if already a contact
+
+            // Remove previous explanation messages
+            const previousMessages = manageContactResults.querySelectorAll('.text-gray-600');
+            previousMessages.forEach(msg => msg.remove());
+
+            // Add new explanation message below results
+            const messageDiv = document.createElement('div');
+            messageDiv.className = 'p-2 text-xs text-gray-600 bg-gray-50 rounded';
+            if (isContact) {
+                messageDiv.textContent = `${item.name} is already in your contacts. You can only remove them.`;
+            } else {
+                messageDiv.textContent = `${item.name} is not in your contacts. You can only add them.`;
+            }
+            manageContactResults.appendChild(messageDiv);
+        }, (errorMessage) => {
+            // Display specific error messages from backend in modal
+            errorDiv.innerText = errorMessage;
+        });
+    }
+
+    // Handle group creation form submission
+    async function handleCreateGroupSubmit(event, accessToken) {
+        event.preventDefault();
+        const form = event.target;
+        const errorDiv = document.getElementById('group-error');
+        errorDiv.innerText = ''; // Clear previous error
+
+        const name = form.querySelector('[name="name"]').value;
+        const avatar = form.querySelector('[name="avatar"]').files[0];
+        const memberSelect = document.getElementById('memberIds');
+        const selectedMembers = Array.from(memberSelect.selectedOptions).map(option => option.value);
+        const csrfToken = form.querySelector('[name="csrfmiddlewaretoken"]').value;
+
+        const formData = new FormData();
+        formData.append('name', name);
+        formData.append('csrfmiddlewaretoken', csrfToken);
+        if (avatar) formData.append('avatar', avatar);
+        selectedMembers.forEach(memberUsername => {
+            formData.append('members', memberUsername);
+        });
+
+        // for Debug
+        console.log('=== FormData Contents ===');
+        for (let [key, value] of formData.entries()) {
+            if (key === 'avatar') {
+                console.log(`${key}:`, value, `(File: ${value.name}, Size: ${value.size} bytes, Type: ${value.type})`);
+            } else {
+                console.log(`${key}:`, value);
+            }
+        }
+
+        try {
+            const response = await fetch('/api/groups/', {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${accessToken}`,
+                    'X-CSRFToken': csrfToken
+                },
+                body: formData
+            });
+            const dataResponse = await response.json();
+            if (response.ok) {
+                document.getElementById('notification-sound').play();
+                closeModal('new-group-modal');
+                if (!document.getElementById('sidebar').classList.contains('sidebar-hidden')) {
+                    document.getElementById('toggle-sidebar').click();
+                }
+                await Promise.all([
+                    window.fetchListData(), // Update groups, private chats, and contacts
+                    window.fetchUserLastNotifications() // Update notifications
+                ]);
+                await window.loadChat('group', dataResponse.id);
+            } else {
+                const errorMsg = dataResponse.name?.[0] || dataResponse.members?.[0] || dataResponse.non_field_errors?.[0] || dataResponse.error || 'Failed to create group';
+                errorDiv.innerText = errorMsg;
+            }
+        } catch (error) {
+            console.error('Error creating group:', error);
+            errorDiv.innerText = 'An error occurred while creating the group. Please try again.';
+        }
+    }
+
+    // Handle start chat form submission
+    async function handleStartChatSubmit(event, accessToken) {
+        event.preventDefault();
+        const form = event.target;
+        const otherUser = form.querySelector('[name="other_user"]').value;
+        const csrfToken = form.querySelector('[name="csrfmiddlewaretoken"]').value;
+        const errorDiv = document.getElementById('chat-error');
+        errorDiv.innerText = ''; // Clear previous error
+
+        try {
+            const response = await fetch(`/api/private-chats/`, {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${accessToken}`,
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrfToken
+                },
+                body: JSON.stringify({other_user: otherUser})
+            });
+            const data = await response.json();
+
+            if (response.ok) {
+                document.getElementById('notification-sound').play();
+                closeModal('start-chat-modal');
+                if (!document.getElementById('sidebar').classList.contains('sidebar-hidden')) {
+                    document.getElementById('toggle-sidebar').click();
+                }
+                await Promise.all([
+                    window.fetchListData(), // Update groups, private chats, and contacts
+                    window.fetchUserLastNotifications() // Update notifications
+                ]);
+                await window.loadChat('private', data.chat_id);
+            } else {
+                const errorMsg = data.other_user?.[0] || data.non_field_errors?.[0] || data.error || 'Failed to start chat';
+                errorDiv.innerText = errorMsg;
+            }
+        } catch (error) {
+            console.error('Error starting private chat:', error);
+            errorDiv.innerText = 'An error occurred while starting the chat. Please try again.';
+        }
+    }
+
+    // Handle contact management form submission (add/remove contacts)
+    async function handleManageContactSubmit(event, accessToken) {
+        event.preventDefault();
+        const manageContactSearch = document.getElementById('manage-contact-search');
+        const contactUserId = manageContactSearch.dataset.selectedUserId;
+        const contactUsername = manageContactSearch.dataset.selectedUsername;
+        const errorDiv = document.getElementById('contact-error');
+        errorDiv.innerText = ''; // Clear previous error
+
+        if (!contactUserId || !contactUsername) {
+            errorDiv.innerText = 'Please select a contact first.';
+            return;
+        }
+
+        const action = event.submitter.id === 'add-contact-submit' ? 'add' : 'remove';
+        const endpoint = '/api/contacts/';
+        const method = action === 'add' ? 'POST' : 'DELETE';
+        const body = action === 'add' ? {user_id: contactUserId} : {contact_id: contactUserId};
+
+        try {
+            const response = await fetch(endpoint, {
+                method: method,
+                headers: {
+                    'Authorization': `Bearer ${accessToken}`,
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': document.querySelector('[name="csrfmiddlewaretoken"]').value
+                },
+                body: JSON.stringify(body)
+            });
+
+            let data = {};
+            try {
+                data = await response.json();
+            } catch (jsonError) {
+                console.error('JSON parse error:', jsonError);
+                data = {message: 'Operation completed'};
+            }
+
+            if (response.ok) {
+                document.getElementById('notification-sound').play();
+                closeModal('manage-contact-modal');
+                // Clear search input and results
+                manageContactSearch.value = '';
+                manageContactSearch.dataset.selectedUserId = '';
+                manageContactSearch.dataset.selectedUsername = '';
+                document.getElementById('manage-contact-results').innerHTML = '';
+                document.getElementById('add-contact-submit').disabled = true;
+                document.getElementById('remove-contact-submit').disabled = true;
+                // Fetch updated data to refresh contacts list and notifications
+                await Promise.all([
+                    window.fetchListData(), // Update contacts, groups, and private chats
+                    window.fetchUserLastNotifications() // Update notifications
+                ]);
+            } else {
+                const errorMsg = data.error || data.message || `Failed to ${action} contact`;
+                errorDiv.innerText = errorMsg;
+            }
+        } catch (error) {
+            console.error(`Error ${action}ing contact:`, error);
+            errorDiv.innerText = `An error occurred while ${action}ing the contact. Please try again.`;
+        }
+    }
+
+    // Initialize modals on DOM load
+    document.addEventListener('DOMContentLoaded', () => {
+        if (localStorage.getItem('access_token')) {
+            initModals();
+        }
+    });
+</script>
+
+<script id="logout">
+    // Logout process : Remove access toke and refresh token from client side then, delete session in django view
+    document.addEventListener('DOMContentLoaded', function () {
+        const logoutLink = document.getElementById('logout-link');
+        if (logoutLink) {
+            logoutLink.addEventListener('click', function (event) {
+                event.preventDefault(); // Prevent any default action
+                localStorage.removeItem('access_token');
+                localStorage.removeItem('refresh_token');
+                window.location.href = '/user/logout';
+            });
+        } else {
+            console.error('Logout link not found in DOM');
+        }
+    });
+</script>
+
+<script src="{% static 'js/sidebar.js' %}"></script>
+
+</body>
+
+</html>

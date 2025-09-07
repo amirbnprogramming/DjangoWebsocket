@@ -1,0 +1,70 @@
+{% extends 'users/base.html' %}
+{% load static %}
+{% block content %}
+    <h2 class="text-2xl font-bold text-center text-gray-800 mb-6">Login to Your Account</h2>
+    
+
+    <form id="login-form" method="POST" action="{% url 'login' %}">
+        {% csrf_token %}
+        <!-- Username -->
+        <div class="mb-4">
+            {{ form.username.label_tag }}
+            {{ form.username }}
+            {% if form.username.errors %}
+                <p class="text-red-500 text-sm mt-1 error animate-error">{{ form.username.errors.as_text }}</p>
+            {% endif %}
+        </div>
+        <!-- Password -->
+        <div class="mb-6">
+            {{ form.password.label_tag }}
+            {{ form.password }}
+            {% if form.password.errors %}
+                <p class="text-red-500 text-sm mt-1 error animate-error">{{ form.password.errors.as_text }}</p>
+            {% endif %}
+        </div>
+        <p class="text-center text-sm text-gray-600 mt-4 mb-4">
+            Forgot password? <a href="{% url 'reset_password' %}" class="text-blue-600 hover:underline">Reset Password</a>
+        </p>
+        <!-- Submit Button -->
+        <button type="submit"
+                class="bg-blue-600 w-full text-white py-2 px-4 rounded-xl hover:bg-blue-700 transition duration-200 animate-button">
+            Login
+        </button>
+    </form>
+    <p class="text-center text-sm text-gray-600 mt-4">
+        Don't have an account? <a href="{% url 'register' %}" class="text-blue-600 hover:underline">Register</a>
+    </p>
+{% endblock %}
+{% block extra_js %}
+    <script>
+    document.getElementById('login-form').addEventListener('submit', function(event) {
+        event.preventDefault();
+        fetch('/user/login/', {
+            method: 'POST',
+            body: new FormData(this),
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        })
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('Login failed');
+            }
+            return response.json();
+        })
+        .then(data => {
+            // Store access token in localStorage
+            localStorage.setItem('access_token', data.access);
+            // Optionally store refresh token
+            localStorage.setItem('refresh_token', data.refresh); 
+            // Redirect to user_index
+            window.location.href = '{% url "user_index" %}';
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Login failed: Invalid username or password');
+        });
+    });
+</script>
+{% endblock %}
+

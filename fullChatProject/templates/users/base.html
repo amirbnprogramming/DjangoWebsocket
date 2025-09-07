@@ -1,0 +1,30 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ title }}</title>
+    <link rel="stylesheet" href="{% static 'css/auth-forms.css' %}">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    {% block extra_style %}{% endblock %}
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen">
+<div class="bg-white p-8 rounded-xl shadow-lg w-nine-full max-w-md animate-fade-in">
+    {% if messages %}
+        <div class="messages">
+            {% for message in messages %}
+                <p class="text-{% if message.tags == 'success' %}green-500{% else %}red-500{% endif %} text-sm mt-4 text-center animate-{% if message.tags == 'success' %}fade-in{% else %}error{% endif %}">
+                    {{ message }}
+                </p>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    {% block content %}
+    {% endblock %}
+</div>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

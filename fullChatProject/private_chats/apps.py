@@ -1,0 +1,7 @@
+from django.apps import AppConfig
+
+
+class PrivateChatsConfig(AppConfig):
+    default_auto_field = 'django.db.models.BigAutoField'
+    name = 'private_chats'
+    verbose_name = 'Private Chats'
