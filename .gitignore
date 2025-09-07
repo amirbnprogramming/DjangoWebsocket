@@ -1,0 +1,115 @@
+# Python-specific
+*.pyc
+__pycache__/
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+*.egg
+*.so
+
+# Django-specific
+*.log
+*.pot
+*.pyc
+*.pyo
+*.pyd
+local_settings.py
+*.sqlite3
+*.db
+*.db-journal
+media/
+staticfiles/
+*.bak
+*.swp
+*~
+
+# Virtual environment
+venv/
+env/
+.venv/
+ENV/
+env.bak/
+venv.bak/
+
+# IDE and editor files
+.idea/
+*.iml
+.vscode/
+*.sublime-project
+*.sublime-workspace
+.DS_Store
+*.code-workspace
+
+# Testing and coverage
+.coverage
+coverage.xml
+*.cover
+.pytest_cache/
+.tox/
+nosetests.xml
+htmlcov/
+
+# Package and dependency management
+pip-log.txt
+pip-wheel-metadata/
+*.lock
+requirements.txt.bak
+
+# Environment variables and secrets
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+.envrc
+*.env
+*.env.bak
+secrets.json
+credentials.json
+
+# Database migrations (optional, depending on your workflow)
+*/migrations/*.py
+!*/migrations/__init__.py
+*/migrations/*.pyc
+
+# Static and media files
+/media/
+
+# Cache and temporary files
+*.cache
+*.tmp
+*.temp
+tmp/
+cache/
+
+# macOS-specific
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Windows-specific
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Other
+*.bak
+*.swp
+*.swo
+*.swn
+*.swo
+*.swn
+*.swx
+*.swy
+*.swz
+*.pid
+*.seed
+*.pid.lock
+
+#
+
+# Documentation build
+docs/_build/

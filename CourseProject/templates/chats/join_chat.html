@@ -1,0 +1,288 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title id="page_title"></title>
+    <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
+
+    <link rel="stylesheet" href="{% static 'css/all.min.css' %}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{% static 'css/main.css' %}">
+</head>
+<body>
+<div class="content-wrapper">
+    <div class="chat-container">
+        <div class="chat-header">
+            <h1 id="chat_title"></h1>
+            <p>You loged in as <strong id="username"></strong></p>
+            <div id="connection-status" class="connection-status"></div>
+        </div>
+
+        <div class="chat-messages" id="chatMessages">
+            <!-- Messages will be added here dynamically -->
+        </div>
+
+        <div class="chat-input">
+            <input type="text" class="message-input" id="messageInput" placeholder="Type your message...">
+            <button class="send-button" id="sendButton">
+                <i class="fas fa-paper-plane"></i>
+            </button>
+        </div>
+    </div>
+
+</div>
+<audio id="notification-sound" src="{% static 'sounds/notification.mp3' %}"></audio>
+
+<script>
+    window.config = {
+        socket: null,
+        reconnectInterval: 1000,
+        maxReconnectInterval: 30000,
+        reconnectAttempts: 0,
+        maxReconnectAttempts: 10,
+        isManualClose: false,
+        reconnectTimeoutId: null,
+        currentChatRoom: {{ chat_room }},
+        currentUserUsername: {{ username }},
+        statusElement: document.getElementById('connection-status'),
+        chatMessages: document.getElementById('chatMessages'),
+        messageInput: document.getElementById('messageInput'),
+        sendButton: document.getElementById('sendButton'),
+        user_wellcome: document.getElementById('username'),
+        page_title: document.getElementById('page_title'),
+        chat_title: document.getElementById('chat_title'),
+        notificationSound: document.getElementById('notification-sound')
+    };
+
+    // Set socket URL
+    config.socket_url = 'ws://' + window.location.host + `/ws/chat/${config.currentChatRoom}/${config.currentUserUsername}/`
+
+    // Set text
+    config.user_wellcome.textContent = config.currentUserUsername
+    config.page_title.textContent = config.currentChatRoom + ' - Room'
+    config.chat_title.textContent = config.currentChatRoom + ' - Room'
+
+    // Date Convertor
+    window.formatRelativeDate = function (timestamp) {
+        if (!timestamp) return 'N/A';
+        const date = new Date(timestamp);
+        const now = new Date();
+        const diffInMs = now - date;
+        const diffInDays = Math.floor(diffInMs / (1000 * 60 * 60 * 24));
+
+        const timeString = date.toLocaleTimeString('en-US', {
+            hour: 'numeric',
+            minute: '2-digit',
+            hour12: true
+        });
+
+        if (diffInDays === 0) {
+            return `Today, ${timeString}`;
+        } else if (diffInDays === 1) {
+            return `Yesterday, ${timeString}`;
+        } else if (diffInDays < 7) {
+            return `${diffInDays} days ago, ${timeString}`;
+        } else {
+            return date.toLocaleDateString('en-US', {
+                month: 'short',
+                day: 'numeric',
+                year: 'numeric'
+            }) + `, ${timeString}`;
+        }
+    }
+
+
+    // Section handling chat
+
+    // Function to add a message to the chat
+    window.addMessage = function (message, type) {
+        console.log('Adding message to chat...')
+        const messageDiv = document.createElement('div');
+        messageDiv.classList.add('message', type);
+
+        const senderDiv = document.createElement('div');
+        senderDiv.classList.add('sender');
+        senderDiv.textContent = '@' + message.sender;
+
+        const messageText = document.createElement('div');
+        messageText.classList.add('text');
+        messageText.textContent = message.message;
+
+        const messageTime = document.createElement('div');
+        messageTime.classList.add('time');
+        messageTime.textContent = formatRelativeDate(message.timestamp);
+
+        messageDiv.appendChild(senderDiv);
+        messageDiv.appendChild(messageText);
+        messageDiv.appendChild(messageTime);
+
+        chatMessages.appendChild(messageDiv);
+
+        // Scroll to the bottom
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
+
+    // Section handling chat
+
+
+    // Section handling websocket connection
+
+    window.connectWebSocket = function () {
+        // Clear any existing reconnect timeout
+        if (config.reconnectTimeoutId) {
+            clearTimeout(config.reconnectTimeoutId);
+            config.reconnectTimeoutId = null;
+        }
+
+        // Close existing connection if any
+        if (config.socket) {
+            config.isManualClose = true;
+            config.socket.close();
+        }
+
+        console.log('Connecting WebSocket...');
+
+        try {
+            config.socket = new WebSocket(config.socket_url);
+
+            config.socket.onopen = function (e) {
+                console.log('WebSocket connected');
+                config.reconnectAttempts = 0;
+                config.reconnectInterval = 1000;
+                updateConnectionStatus('connected', 'Connected');
+            };
+
+            config.socket.onerror = function (error) {
+                console.log('WebSocket error: ', error);
+                updateConnectionStatus('error', 'Connection Error');
+            };
+
+            config.socket.onclose = function (e) {
+                console.log('WebSocket closed');
+                updateConnectionStatus('disconnected', 'Disconnected');
+
+                // Auto-reconnect if not manually closed
+                if (!config.isManualClose) {
+                    attemptReconnect();
+                }
+                config.isManualClose = false;
+            };
+
+            config.socket.onmessage = function (e) {
+                console.log('Message received:', e.data);
+                handleIncomingMessage(e.data);
+            };
+
+        } catch (error) {
+            console.error('Error creating WebSocket:', error);
+            // Call reconnecting
+            attemptReconnect();
+        }
+    }
+
+    window.attemptReconnect = function () {
+        if (config.reconnectAttempts >= config.maxReconnectAttempts) {
+            console.log('Max reconnection attempts reached');
+            updateConnectionStatus('failed', 'Connection Failed');
+            return;
+        }
+
+        config.reconnectAttempts++;
+
+        // Calculate next reconnect interval
+        const nextInterval = Math.min(
+            config.reconnectInterval * Math.pow(1.5, config.reconnectAttempts),
+            config.maxReconnectInterval
+        );
+
+        console.log(`Reconnecting in ${Math.round(nextInterval / 1000)} seconds (attempt ${config.reconnectAttempts})`);
+        updateConnectionStatus('reconnecting', `Reconnecting... (${config.reconnectAttempts})`);
+
+        // Schedule reconnect
+        config.reconnectTimeoutId = setTimeout(connectWebSocket, nextInterval);
+    }
+
+    window.disconnectWebSocket = function () {
+        config.isManualClose = true;
+        if (config.socket) {
+            config.socket.close();
+        }
+
+        if (config.reconnectTimeoutId) {
+            clearTimeout(config.reconnectTimeoutId);
+            config.reconnectTimeoutId = null;
+        }
+
+        config.reconnectAttempts = 0;
+        console.log('WebSocket disconnected');
+    }
+
+    window.sendMessage = function () {
+        if (config.socket && config.socket.readyState === WebSocket.OPEN) {
+            var message = {
+                'sender': config.currentUserUsername,
+                'group': config.currentChatRoom,
+                'message': config.messageInput.value
+            };
+            console.log("Sent message: ", message)
+            config.socket.send(JSON.stringify(message));
+            config.messageInput.value = '';
+            return true;
+        } else {
+            console.error('WebSocket not connected');
+            return false;
+        }
+    }
+
+    window.updateConnectionStatus = function (status, message) {
+        console.log(`Status: ${status}, Message: ${message}`);
+        if (message) {
+            config.statusElement.textContent = 'Status: '+message;
+            config.statusElement.className = `status-${status}`;
+        }
+    }
+
+    window.handleIncomingMessage = function (data) {
+        try {
+            const messageData = JSON.parse(data);
+
+            console.log('Parsed message:', messageData);
+            if (messageData.sender !== config.currentUserUsername) {
+                config.notificationSound.play().catch(error => {
+                    console.error('Error playing notification sound:', error);
+                });
+            }
+
+            addMessage(messageData, messageData.sender === config.currentUserUsername ? 'sent' : 'received');
+        } catch (e) {
+            console.error('Error parsing message:', e);
+            console.log('Raw message:', data);
+        }
+    }
+
+    // Section handling websocket connection
+
+
+    // Initialize connection when page loads
+    document.addEventListener('DOMContentLoaded', function () {
+        // Connecting to the websocket
+        connectWebSocket();
+
+        // Send Message Event listeners
+        config.sendButton.addEventListener('click', sendMessage);
+        config.messageInput.addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') {
+                sendMessage();
+            }
+        });
+
+
+    });
+
+
+</script>
+
+</body>
+</html>'
